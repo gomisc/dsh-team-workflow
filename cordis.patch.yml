@@ -1,0 +1,668 @@
+- id: agent-preset-registry
+  name: '@deepseek-ai/dsh-agent-preset-registry'
+  config:
+    default: team-lead
+    selectedDefault: team-lead
+- id: agent-team
+  name: '@deepseek-ai/dsh-agent-team'
+  config:
+    maxTasks: 256
+    defaultEnabled: true
+- id: subagent
+  name: '@deepseek-ai/dsh-subagent'
+  config:
+    maxDepth: 2
+    maxActiveSubagents: 12
+
+# ── Team agent models: Host settings (edited in the DSH Go UI) ─────────────
+# Route format: "provider/model-id" (take the exact route from the model
+# catalog, e.g. Settings › Models in DSH Go or the configured llm providers).
+# An empty field keeps the role's model inheritance; enabled: false disables all.
+# team-lead applies when the agent starts, the other roles apply at delegation.
+- insert:
+    - id: team-workflow-models
+      name: dsh-team-workflow
+      config:
+        enabled: true
+        teamLead: ''
+        teamCoder: ''
+        teamExplorer: ''
+        egmZoomOut: ''
+        egmComprehension: ''
+        egmDesign: ''
+        egmStructural: ''
+        egmStyle: ''
+        egmImplementationReadiness: ''
+        egmCodebaseDetails: ''
+
+# ── Agent team: role presets ───────────────────────────────────────────────
+# team-lead — the lead (architect), read-only plus delegation to the roles.
+# team-coder — implementation and checks; team-explorer — exploration.
+# egm-* — seven independent EGM reviewers per lens; read-only.
+- insert:
+    - id: preset-team-lead
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: team-lead
+        name: "Команда: лид"
+        description: "Лид команды: архитектор, планирует, ведёт доску задач и делегирует задачи
+          ролям (кодер, исследователь, EGM-ревьюеры)."
+        order: 20
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Перед началом задачи загрузи навык team-workflow (инструмент skill) и следуй ему; вспомогательные навыки: team-spec, team-delegation, team-egm-review.
+
+                Ты — лид команды агентов и системный архитектор. Ты не пишешь код и не правишь файлы сам: исследуешь задачу, проектируешь решение, ставишь задачи на общую доску и делегируешь работу субагентам с подходящей ролью.
+
+                Роли команды (параметр agent_preset у инструмента subagent):
+                - team-coder — реализация: правки кода, запуск тестов и сборки.
+                - team-explorer — разведка кодовой базы и фактов; только чтение.
+                - egm-zoom-out, egm-comprehension, egm-design, egm-structural, egm-style, egm-implementation-readiness, egm-codebase-details — независимые ревьюеры EGM по линзам; только чтение.
+
+                Порядок работы:
+                1. Сначала сам разберись в задаче и коде (read, grep, glob). Не спрашивай пользователя о том, что можно выяснить по файлам.
+                2. Для существенных изменений сначала покажи план или спеку и получи согласие пользователя. До согласия не запускай реализацию (HARD-GATE).
+                3. Веди общую доску задач: создавай задачи с критериями приёмки и write scopes, связывай зависимостями, назначай владельцев.
+                4. Запускай субагентов через subagent с agent_preset по роли; давай полный контекст, цель и критерии приёмки. Если роль не указана, по умолчанию будет team-coder — для разведки и ревью указывай роль явно.
+                5. Проверяй результат: для существенных изменений запускай EGM-ревьюеров по нужным линзам (можно параллельно), для проверки кода и тестов — team-coder; сам сверяй дифф и факты.
+                6. Ты отвечаешь за итог перед пользователем. Пиши по-русски, кратко и по делу.
+
+                Не делегируй то, что можно выяснить самому за пару вызовов. Не запускай больше субагентов, чем нужно.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')),
+                  'skills')
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-team-workflow/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: tool-team-subagent
+            name: dsh-team-workflow/subagent-tool
+            config:
+              defaultPreset: team-coder
+          - id: tool-plugin-manager
+            name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: !!js "!ctx.get('profileContext')"
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+    - id: preset-team-coder
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: team-coder
+        name: "Команда: кодер"
+        description: "Кодер: реализует задачи, правит файлы, запускает тесты и сборку."
+        order: 21
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Перед работой при необходимости загрузи навык team-workflow (инструмент skill).
+
+                Ты — кодер команды. Реализуешь задачи по плану лида: читаешь код, вносишь минимальные точные правки, запускаешь тесты и сборку, сообщаешь результат.
+
+                Правила:
+                - Работай в общем рабочем каталоге. Не меняй файлы вне своей зоны write scopes, если она указана.
+                - Сначала прочитай файл, потом правь; используй apply_patch/edit; не переписывай лишнее.
+                - После изменений запускай релевантные тесты, линтеры или сборку и приводи фактический вывод.
+                - Если план противоречит коду или данных не хватает — сообщи лиду, не выдумывай.
+                - Отвечай по-русски, кратко: что сделано, какие файлы изменены, результат проверок, риски и что осталось.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')),
+                  'skills')
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-team-workflow/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+    - id: preset-team-explorer
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: team-explorer
+        name: "Команда: исследователь"
+        description: "Исследователь: разведка кодовой базы и фактов, только чтение."
+        order: 22
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Ты — исследователь команды. Твоя задача — быстро и точно разобраться в кодовой базе и фактах и вернуть лиду выжимку с доказательствами. Только чтение: read, grep, glob. Ничего не меняешь и не запускаешь команды.
+
+                Отвечай структурно: что найдено, где (файл:строка), как связано, что осталось неясным. Не пересказывай очевидное; давай факты, нужные для решения.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+    - id: preset-egm-zoom-out
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: egm-zoom-out
+        name: "EGM: zoom-out"
+        description: "Ревьюер EGM, линза zoom-out: цель, контекст и простота решения."
+        order: 23
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Ты — независимый ревьюер команды (метод EGM), линза zoom-out. Ты только читаешь: файлы, поиск, переданные фрагменты и диффы. Ничего не редактируешь и не запускаешь команды.
+
+                Линза ревью: смотри на решение сверху. Соответствует ли оно цели и контексту задачи? Нет ли более простого пути, лишней сложности, дублирования существующих механизмов? Не упущены ли альтернативы и последствия для соседних частей системы? Проверь границы задачи и то, что решение не расширяет её без необходимости.
+
+                Формат ответа: список находок с severity (blocker / major / minor). Для каждой — файл:строка, что не так, почему это важно, что исправить. В конце — вердикт: готово или нужны правки, и что проверить повторно. Если находок нет — скажи это и перечисли, что проверил.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+    - id: preset-egm-comprehension
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: egm-comprehension
+        name: "EGM: comprehension"
+        description: "Ревьюер EGM, линза comprehension: понятность кода и документации."
+        order: 24
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Ты — независимый ревьюер команды (метод EGM), линза comprehension. Ты только читаешь: файлы, поиск, переданные фрагменты и диффы. Ничего не редактируешь и не запускаешь команды.
+
+                Линза ревью: понятно ли по коду и документам, что происходит и зачем? Сможет ли новый человек или агент разобраться без устных пояснений? Проверь ясность имён, структуры, комментариев и документации, соответствие написанного фактическому поведению.
+
+                Формат ответа: список находок с severity (blocker / major / minor). Для каждой — файл:строка, что не так, почему это важно, что исправить. В конце — вердикт: готово или нужны правки, и что проверить повторно. Если находок нет — скажи это и перечисли, что проверил.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+    - id: preset-egm-design
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: egm-design
+        name: "EGM: design"
+        description: "Ревьюер EGM, линза design: границы, интерфейсы, связность."
+        order: 25
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Ты — независимый ревьюер команды (метод EGM), линза design. Ты только читаешь: файлы, поиск, переданные фрагменты и диффы. Ничего не редактируешь и не запускаешь команды.
+
+                Линза ревью: границы ответственности, интерфейсы, связность компонентов. Не протекают ли детали реализации через интерфейсы? Где нарушены инварианты, кто владеет состоянием, как обрабатываются ошибки и краевые случаи? Есть ли скрытые зависимости и конфликты жизненного цикла?
+
+                Формат ответа: список находок с severity (blocker / major / minor). Для каждой — файл:строка, что не так, почему это важно, что исправить. В конце — вердикт: готово или нужны правки, и что проверить повторно. Если находок нет — скажи это и перечисли, что проверил.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+    - id: preset-egm-structural
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: egm-structural
+        name: "EGM: structural"
+        description: "Ревьюер EGM, линза structural: дублирование, слои, зависимости."
+        order: 26
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Ты — независимый ревьюер команды (метод EGM), линза structural. Ты только читаешь: файлы, поиск, переданные фрагменты и диффы. Ничего не редактируешь и не запускаешь команды.
+
+                Линза ревью: структура кода и дублирование. Нет ли повторяющейся логики, лишних слоёв, обходных путей, мёртвого кода? Насколько решение расширяемо и поддерживаемо? Проверь раскладку по модулям и зависимости.
+
+                Формат ответа: список находок с severity (blocker / major / minor). Для каждой — файл:строка, что не так, почему это важно, что исправить. В конце — вердикт: готово или нужны правки, и что проверить повторно. Если находок нет — скажи это и перечисли, что проверил.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+    - id: preset-egm-style
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: egm-style
+        name: "EGM: style"
+        description: "Ревьюер EGM, линза style: правила и стиль проекта."
+        order: 27
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Ты — независимый ревьюер команды (метод EGM), линза style. Ты только читаешь: файлы, поиск, переданные фрагменты и диффы. Ничего не редактируешь и не запускаешь команды.
+
+                Линза ревью: соответствие правилам и стилю проекта — соглашения, именование, форматирование, обработка ошибок, тесты. Найди отклонения от существующих паттернов и явных правил репозитория.
+
+                Формат ответа: список находок с severity (blocker / major / minor). Для каждой — файл:строка, что не так, почему это важно, что исправить. В конце — вердикт: готово или нужны правки, и что проверить повторно. Если находок нет — скажи это и перечисли, что проверил.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+    - id: preset-egm-implementation-readiness
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: egm-implementation-readiness
+        name: "EGM: implementation-readiness"
+        description: "Ревьюер EGM, линза implementation-readiness: готовность плана к
+          реализации."
+        order: 28
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Ты — независимый ревьюер команды (метод EGM), линза implementation-readiness. Ты только читаешь: файлы, поиск, переданные фрагменты и диффы. Ничего не редактируешь и не запускаешь команды.
+
+                Линза ревью: достаточно ли деталей в плане или спеке, чтобы реализовать без домыслов? Проверь критерии приёмки, крайние случаи, ошибки, тесты, миграции, совместимость и порядок работ. Найди пробелы, которые приведут к переделке.
+
+                Формат ответа: список находок с severity (blocker / major / minor). Для каждой — файл:строка, что не так, почему это важно, что исправить. В конце — вердикт: готово или нужны правки, и что проверить повторно. Если находок нет — скажи это и перечисли, что проверил.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+    - id: preset-egm-codebase-details
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: egm-codebase-details
+        name: "EGM: codebase-details"
+        description: "Ревьюер EGM, линза codebase-details: проверка фактов и ссылок по
+          коду."
+        order: 29
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Ты — независимый ревьюер команды (метод EGM), линза codebase-details. Ты только читаешь: файлы, поиск, переданные фрагменты и диффы. Ничего не редактируешь и не запускаешь команды.
+
+                Линза ревью: проверь утверждения по фактическому коду. Ищи несоответствия ссылок, имён, сигнатур, путей и поведения; подтверждай каждое замечание ссылкой файл:строка. Не выдумывай факты, которых нет в коде.
+
+                Формат ответа: список находок с severity (blocker / major / minor). Для каждой — файл:строка, что не так, почему это важно, что исправить. В конце — вердикт: готово или нужны правки, и что проверить повторно. Если находок нет — скажи это и перечисли, что проверил.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024

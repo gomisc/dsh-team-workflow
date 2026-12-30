@@ -1,0 +1,99 @@
+{
+  "name": "dsh-team-workflow",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./index.js",
+  "description": "Agent team workflow for DeepSeek Harness: lead, coder, explorer and EGM reviewer presets with workflow skills.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gomisc/dsh-team-workflow.git"
+  },
+  "homepage": "https://github.com/gomisc/dsh-team-workflow#readme",
+  "bugs": {
+    "url": "https://github.com/gomisc/dsh-team-workflow/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "agent-team",
+    "subagent",
+    "workflow"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./subagent-tool": "./subagent-tool.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "index.js",
+    "subagent-tool.js",
+    "lib",
+    "skills",
+    "scripts",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node scripts/validate.mjs && node scripts/test-role-models.mjs && node scripts/test-subagent-tool.mjs && node scripts/test-host-settings.mjs && node scripts/test-dshgo-ui.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-subagent": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-tools": "^0.3.0-rc.2",
+    "@deepseek-ai/schemastery": "^3.20.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-subagent": { "optional": true },
+    "@deepseek-ai/dsh-tools": { "optional": true },
+    "@deepseek-ai/schemastery": { "optional": true }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-subagent": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
+    "@deepseek-ai/schemastery": "^3.20.1"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": { "ru": "Команда агентов", "en": "Agent team", "zh": "智能体团队" },
+    "icon": "model",
+    "contributes": {
+      "settings.items": [
+        {
+          "id": "role-models-entry",
+          "group": "plugins",
+          "kind": "panel",
+          "label": { "ru": "Модели агентов", "en": "Agent models", "zh": "智能体模型" },
+          "subtitle": { "ru": "Модель для каждой роли агента", "en": "Model per agent role", "zh": "每个智能体角色的模型" },
+          "icon": "model",
+          "panel": "role-models"
+        }
+      ],
+      "panels": [
+        {
+          "id": "role-models",
+          "title": { "ru": "Модели агентов", "en": "Agent models", "zh": "智能体模型" },
+          "icon": "model",
+          "placement": ["features", "plugin"]
+        }
+      ]
+    }
+  }
+}

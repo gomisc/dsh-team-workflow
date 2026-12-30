@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Agent team",
+    "description": "Adds an agent team to DeepSeek Harness: presets team-lead (default), team-coder, team-explorer and seven egm-* review lenses, skills team-workflow, team-spec, team-delegation and team-egm-review, per-role model routes (provider/model) editable in the DSH Go UI, and a team delegation tool; turns Team mode on by default."
+  }
+}

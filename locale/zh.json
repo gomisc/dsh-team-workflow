@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "智能体团队",
+    "description": "为 DeepSeek Harness 添加智能体团队：预设 team-lead（默认）、team-coder、team-explorer 和七个 egm-* 评审视角，技能 team-workflow、team-spec、team-delegation 和 team-egm-review，按角色配置模型路由（provider/model，可在 DSH Go UI 中编辑），以及团队委派工具；默认开启 Team mode。"
+  }
+}
