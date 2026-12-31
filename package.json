@@ -1,6 +1,6 @@
 {
   "name": "dsh-team-workflow",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "main": "./index.js",
   "description": "Agent team workflow for DeepSeek Harness: lead, coder, explorer and EGM reviewer presets with workflow skills.",
@@ -49,9 +49,15 @@
     "@deepseek-ai/schemastery": "^3.20.1"
   },
   "peerDependenciesMeta": {
-    "@deepseek-ai/dsh-subagent": { "optional": true },
-    "@deepseek-ai/dsh-tools": { "optional": true },
-    "@deepseek-ai/schemastery": { "optional": true }
+    "@deepseek-ai/dsh-subagent": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    },
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
   },
   "publishConfig": {
     "access": "public",
@@ -72,7 +78,11 @@
   },
   "dshGo": {
     "v": 1,
-    "title": { "ru": "Команда агентов", "en": "Agent team", "zh": "智能体团队" },
+    "title": {
+      "ru": "Команда агентов",
+      "en": "Agent team",
+      "zh": "智能体团队"
+    },
     "icon": "model",
     "contributes": {
       "settings.items": [
@@ -80,8 +90,16 @@
           "id": "role-models-entry",
           "group": "plugins",
           "kind": "panel",
-          "label": { "ru": "Модели агентов", "en": "Agent models", "zh": "智能体模型" },
-          "subtitle": { "ru": "Модель для каждой роли агента", "en": "Model per agent role", "zh": "每个智能体角色的模型" },
+          "label": {
+            "ru": "Модели агентов",
+            "en": "Agent models",
+            "zh": "智能体模型"
+          },
+          "subtitle": {
+            "ru": "Модель для каждой роли агента",
+            "en": "Model per agent role",
+            "zh": "每个智能体角色的模型"
+          },
           "icon": "model",
           "panel": "role-models"
         }
@@ -89,9 +107,16 @@
       "panels": [
         {
           "id": "role-models",
-          "title": { "ru": "Модели агентов", "en": "Agent models", "zh": "智能体模型" },
+          "title": {
+            "ru": "Модели агентов",
+            "en": "Agent models",
+            "zh": "智能体模型"
+          },
           "icon": "model",
-          "placement": ["features", "plugin"]
+          "placement": [
+            "features",
+            "plugin"
+          ]
         }
       ]
     }
