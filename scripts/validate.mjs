@@ -11,14 +11,23 @@ const errors = [];
 const requiredFiles = [
   'package.json',
   'LICENSE',
+  'ATTRIBUTION.md',
   'cordis.patch.yml',
   'index.js',
   'subagent-tool.js',
   'lib/route.js',
   'skills/team-workflow/SKILL.md',
+  'skills/team-sdd-intent/SKILL.md',
+  'skills/team-sdd-plan/SKILL.md',
   'skills/team-spec/SKILL.md',
+  'skills/team-tdd-bdd/SKILL.md',
+  'skills/team-code-review/SKILL.md',
   'skills/team-delegation/SKILL.md',
   'skills/team-egm-review/SKILL.md',
+  'skills/team-debugging/SKILL.md',
+  'skills/team-verification/SKILL.md',
+  'skills/team-ponytail/SKILL.md',
+  'skills/team-qiushi/SKILL.md',
   'locale/en.json',
   'locale/ru.json',
   'locale/zh.json',
@@ -32,8 +41,11 @@ const requiredFiles = [
 
 const presetRowIds = [
   'preset-team-lead',
+  'preset-sdd-architect',
   'preset-team-coder',
   'preset-team-explorer',
+  'preset-code-reviewer',
+  'preset-qa',
   'preset-egm-zoom-out',
   'preset-egm-comprehension',
   'preset-egm-design',
@@ -66,14 +78,14 @@ function readJson(rel) {
 const pkg = readJson('package.json');
 if (pkg) {
   if (pkg.name !== 'dsh-team-workflow') errors.push(`package.json name must be "dsh-team-workflow", got ${JSON.stringify(pkg.name)}`);
-  if (typeof pkg.version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(pkg.version)) {
-    errors.push(`package.json version must be a non-empty semver string, got ${JSON.stringify(pkg.version)}`);
+  if (pkg.version !== '2.0.0') {
+    errors.push(`package.json version must be "2.0.0", got ${JSON.stringify(pkg.version)}`);
   }
   if (pkg.type !== 'module') errors.push('package.json type must be "module"');
   if ('private' in pkg) errors.push('package.json must not be marked private (the bundle is published to npm)');
   if (pkg.license !== 'MIT') errors.push(`package.json license must be "MIT", got ${JSON.stringify(pkg.license)}`);
   const keywords = Array.isArray(pkg.keywords) ? pkg.keywords : [];
-  for (const word of ['dsh', 'dsh-plugin', 'deepseek-harness', 'agent-team', 'subagent', 'workflow']) {
+  for (const word of ['dsh', 'dsh-plugin', 'deepseek-harness', 'agent-team', 'subagent', 'workflow', 'sdd', 'code-review', 'tdd']) {
     if (!keywords.includes(word)) errors.push(`package.json keywords is missing "${word}"`);
   }
   if (typeof pkg.scripts?.test !== 'string' || !pkg.scripts.test.includes('validate.mjs')) {
@@ -93,7 +105,7 @@ if (pkg) {
     errors.push('package.json dsh.bundle.patch must be "./cordis.patch.yml"');
   }
   const files = Array.isArray(pkg.files) ? pkg.files : [];
-  for (const entry of ['cordis.patch.yml', 'index.js', 'subagent-tool.js', 'lib', 'skills', 'scripts', 'locale/*.json', 'icon.svg', 'README.md', 'LICENSE']) {
+  for (const entry of ['cordis.patch.yml', 'index.js', 'subagent-tool.js', 'lib', 'skills', 'scripts', 'locale/*.json', 'icon.svg', 'README.md', 'ATTRIBUTION.md', 'LICENSE']) {
     if (!files.includes(entry)) errors.push(`package.json files is missing "${entry}"`);
   }
   const deps = pkg.dependencies && typeof pkg.dependencies === 'object' ? pkg.dependencies : {};
@@ -219,7 +231,20 @@ function parseFrontmatter(text, rel) {
   return data;
 }
 
-const skillDirs = ['team-workflow', 'team-spec', 'team-delegation', 'team-egm-review'];
+const skillDirs = [
+  'team-workflow',
+  'team-sdd-intent',
+  'team-sdd-plan',
+  'team-spec',
+  'team-tdd-bdd',
+  'team-code-review',
+  'team-delegation',
+  'team-egm-review',
+  'team-debugging',
+  'team-verification',
+  'team-ponytail',
+  'team-qiushi',
+];
 for (const dir of skillDirs) {
   const rel = `skills/${dir}/SKILL.md`;
   const full = join(root, rel);
@@ -267,6 +292,95 @@ if (existsSync(patchPath)) {
   if (/^\s*name:\s*['"]?@deepseek-ai\/dsh-tool-subagent['"]?\s*$/m.test(leadBlock) || /^\s*- id: tool-subagent\s*$/m.test(leadBlock)) {
     errors.push('cordis.patch.yml: preset-team-lead still uses the stock @deepseek-ai/dsh-tool-subagent');
   }
+  // Role and skill inventories shared by the structural and parsed checks.
+  const knownRoles = [
+    'team-lead',
+    'sdd-architect',
+    'team-coder',
+    'team-explorer',
+    'code-reviewer',
+    'qa',
+    'egm-zoom-out',
+    'egm-comprehension',
+    'egm-design',
+    'egm-structural',
+    'egm-style',
+    'egm-implementation-readiness',
+    'egm-codebase-details',
+  ];
+  const delegatableRoles = knownRoles.filter((roleId) => roleId !== 'team-lead');
+  const knownSkills = [
+    'team-workflow',
+    'team-spec',
+    'team-sdd-intent',
+    'team-sdd-plan',
+    'team-tdd-bdd',
+    'team-code-review',
+    'team-delegation',
+    'team-egm-review',
+    'team-debugging',
+    'team-verification',
+    'team-ponytail',
+    'team-qiushi',
+  ];
+  if (presetRowIds.length !== 13) errors.push(`validate: expected 13 preset rows in the inventory, got ${presetRowIds.length}`);
+  if (delegatableRoles.length !== 12) errors.push(`validate: expected 12 delegatable roles, got ${delegatableRoles.length}`);
+  if (skillDirs.length !== 12) errors.push(`validate: expected 12 skills, got ${skillDirs.length}`);
+
+  // Read-only invariant: team-lead, team-explorer and the egm-* presets must
+  // not write files and must not have shell access; only the lead asks the user.
+  const readOnlyPresets = ['preset-team-lead', 'preset-team-explorer', 'preset-egm-zoom-out', 'preset-egm-comprehension', 'preset-egm-design', 'preset-egm-structural', 'preset-egm-style', 'preset-egm-implementation-readiness', 'preset-egm-codebase-details'];
+  for (const id of readOnlyPresets) {
+    const block = presetBlocks.get(id) ?? '';
+    if (!/write:\s*false/.test(block) || !/edit:\s*false/.test(block) || !/applyPatch:\s*false/.test(block)) {
+      errors.push(`cordis.patch.yml: ${id} tool-fs must set write/edit/applyPatch to false (read-only invariant)`);
+    }
+    if (/^\s*- id: tool-bash\s*$/m.test(block) || /^\s*- id: tool-pwsh\s*$/m.test(block)) {
+      errors.push(`cordis.patch.yml: ${id} must not have tool-bash/tool-pwsh (read-only invariant)`);
+    }
+  }
+  const askUserBlocks = readOnlyPresets.filter((id) => /^\s*- id: tool-ask-user\s*$/m.test(presetBlocks.get(id) ?? ''));
+  if (askUserBlocks.length !== 1 || askUserBlocks[0] !== 'preset-team-lead') {
+    errors.push(`cordis.patch.yml: only preset-team-lead may have tool-ask-user (found in: ${askUserBlocks.join(', ') || 'none'})`);
+  }
+
+  // Key skills per role (persona text must load them).
+  const roleSkillRequirements = [
+    ['preset-team-lead', ['team-workflow', 'team-sdd-intent', 'team-spec', 'team-sdd-plan', 'team-egm-review', 'team-tdd-bdd', 'team-code-review', 'team-delegation', 'team-verification', 'team-qiushi', 'team-debugging', 'team-ponytail']],
+    ['preset-sdd-architect', ['team-workflow', 'team-spec', 'team-sdd-plan', 'team-sdd-intent', 'team-egm-review', 'team-ponytail', 'team-qiushi']],
+    ['preset-team-coder', ['team-workflow', 'team-ponytail', 'team-qiushi', 'team-verification']],
+    ['preset-code-reviewer', ['team-workflow', 'team-tdd-bdd', 'team-code-review', 'team-ponytail', 'team-qiushi']],
+    ['preset-qa', ['team-workflow', 'team-tdd-bdd', 'team-debugging', 'team-verification', 'team-qiushi']],
+  ];
+  for (const [id, skills] of roleSkillRequirements) {
+    const block = presetBlocks.get(id) ?? '';
+    const personaLine = block.match(/^\s*prefix:\s*\|\-\s*$([\s\S]*?)(?=^\s*- id: )/m)?.[1] ?? '';
+    for (const skill of skills) {
+      if (!personaLine.includes(skill)) {
+        errors.push(`cordis.patch.yml: ${id} persona does not load skill "${skill}"`);
+      }
+    }
+  }
+
+  // Skill bodies must not reference roles or skills that do not exist.
+  for (const dir of skillDirs) {
+    const rel = `skills/${dir}/SKILL.md`;
+    const full = join(root, rel);
+    if (!existsSync(full)) continue;
+    const text = readFileSync(full, 'utf8');
+    const knownToolRows = ['tool-team-subagent', 'team-workflow-models'];
+    // A word-boundary match may clip a leading "tool-" prefix, so keep the full
+    // tool-name token as well when deciding whether the reference is known.
+    const roleRefs = [...text.matchAll(/\b(?:team|egm)-[a-z][a-z0-9-]*/g)].map((m) => m[0]);
+    const fullRefs = [...text.matchAll(/\b[a-z][a-z0-9-]*(?:-[a-z0-9]+)+\b/g)].map((m) => m[0]);
+    for (const ref of new Set(roleRefs)) {
+      if (knownRoles.includes(ref) || knownSkills.includes(ref) || knownToolRows.includes(ref)) continue;
+      const hasFull = fullRefs.some((full) => full.endsWith(ref) && knownToolRows.includes(full));
+      if (!hasFull) {
+        errors.push(`${rel}: references unknown role/skill "${ref}"`);
+      }
+    }
+  }
   const coderBlock = presetBlocks.get('preset-team-coder') ?? '';
   if (!/^\s*- id: tool-pwsh\s*$/m.test(coderBlock)) {
     errors.push('cordis.patch.yml: preset-team-coder has no tool-pwsh row');
@@ -302,7 +416,7 @@ if (appBootPath && existsSync(patchPath)) {
     }
     const insertedRows = inserts.flatMap((entry) => entry.insert);
     const presetRows = insertedRows.filter((row) => typeof row.id === 'string' && row.id.startsWith('preset-'));
-    if (presetRows.length !== 10) errors.push(`cordis.patch.yml: parsePatchList found ${presetRows.length} inserted preset rows, expected 10`);
+    if (presetRows.length !== 13) errors.push(`cordis.patch.yml: parsePatchList found ${presetRows.length} inserted preset rows, expected 13`);
     const modelsRow = insertedRows.find((row) => row.id === 'team-workflow-models');
     if (!modelsRow) {
       errors.push('cordis.patch.yml: parsePatchList found no inserted row "team-workflow-models"');
@@ -310,8 +424,80 @@ if (appBootPath && existsSync(patchPath)) {
       if (modelsRow.name !== 'dsh-team-workflow') errors.push(`cordis.patch.yml: team-workflow-models name must be "dsh-team-workflow", got ${JSON.stringify(modelsRow.name)}`);
       const cfg = modelsRow.config && typeof modelsRow.config === 'object' ? modelsRow.config : {};
       if (cfg.enabled !== true) errors.push('cordis.patch.yml: team-workflow-models config.enabled must be true');
-      for (const field of ['teamLead', 'teamCoder', 'teamExplorer', 'egmZoomOut', 'egmComprehension', 'egmDesign', 'egmStructural', 'egmStyle', 'egmImplementationReadiness', 'egmCodebaseDetails']) {
+      for (const field of ['teamLead', 'sddArchitect', 'teamCoder', 'teamExplorer', 'codeReviewer', 'qa', 'egmZoomOut', 'egmComprehension', 'egmDesign', 'egmStructural', 'egmStyle', 'egmImplementationReadiness', 'egmCodebaseDetails']) {
         if (!(field in cfg)) errors.push(`cordis.patch.yml: team-workflow-models config is missing field "${field}"`);
+      }
+    }
+    // Parsed checks: 13 presets, read-only invariants, key skills per role.
+    if (presetRows.length !== 13) errors.push(`cordis.patch.yml: parsePatchList found ${presetRows.length} preset rows, expected 13`);
+    const readOnlyParsed = ['preset-team-lead', 'preset-team-explorer', 'preset-egm-zoom-out', 'preset-egm-comprehension', 'preset-egm-design', 'preset-egm-structural', 'preset-egm-style', 'preset-egm-implementation-readiness', 'preset-egm-codebase-details'];
+    for (const id of readOnlyParsed) {
+      const row = insertedRows.find((candidate) => candidate.id === id);
+      if (!row) continue;
+      const plugins = Array.isArray(row.config?.plugins) ? row.config.plugins : [];
+      const fsRow = plugins.find((plugin) => plugin.id === 'tool-fs');
+      const fsCfg = fsRow?.config ?? {};
+      if (fsCfg.write !== false || fsCfg.edit !== false || fsCfg.applyPatch !== false) {
+        errors.push(`cordis.patch.yml: parsed ${id} tool-fs must set write/edit/applyPatch to false`);
+      }
+      if (plugins.some((plugin) => plugin.id === 'tool-bash' || plugin.id === 'tool-pwsh')) {
+        errors.push(`cordis.patch.yml: parsed ${id} must not have tool-bash/tool-pwsh`);
+      }
+      if (id !== 'preset-team-lead' && plugins.some((plugin) => plugin.id === 'tool-ask-user')) {
+        errors.push(`cordis.patch.yml: parsed ${id} must not have tool-ask-user (only the lead asks the user)`);
+      }
+    }
+    const askUserParsed = insertedRows.filter((row) => Array.isArray(row.config?.plugins) && row.config.plugins.some((plugin) => plugin.id === 'tool-ask-user'));
+    if (askUserParsed.length !== 1 || askUserParsed[0].id !== 'preset-team-lead') {
+      errors.push('cordis.patch.yml: parsed patch must have tool-ask-user only in preset-team-lead');
+    }
+    const parsedSkillRequirements = [
+      ['preset-sdd-architect', ['team-spec', 'team-sdd-plan', 'team-sdd-intent', 'team-egm-review']],
+      ['preset-code-reviewer', ['team-tdd-bdd', 'team-code-review']],
+      ['preset-qa', ['team-tdd-bdd', 'team-debugging', 'team-verification']],
+    ];
+    for (const [id, skills] of parsedSkillRequirements) {
+      const row = insertedRows.find((candidate) => candidate.id === id);
+      const plugins = Array.isArray(row?.config?.plugins) ? row.config.plugins : [];
+      const persona = plugins.find((plugin) => plugin.id === 'persona');
+      const prefix = typeof persona?.config?.prefix === 'string' ? persona.config.prefix : '';
+      for (const skill of skills) {
+        if (!prefix.includes(skill)) errors.push(`cordis.patch.yml: parsed ${id} persona does not load skill "${skill}"`);
+      }
+    }
+
+    // Every new role preset must carry the full coder-style tool set.
+    for (const presetId of ['preset-sdd-architect', 'preset-code-reviewer', 'preset-qa']) {
+      const row = insertedRows.find((candidate) => candidate.id === presetId);
+      if (!row) {
+        errors.push(`cordis.patch.yml: parsePatchList found no inserted row "${presetId}"`);
+        continue;
+      }
+      const plugins = Array.isArray(row.config?.plugins) ? row.config.plugins : [];
+      for (const requiredId of [
+        'persona',
+        'agent-instructions',
+        'time-context',
+        'tool-bash',
+        'tool-pwsh',
+        'tool-fs',
+        'tool-fs-search',
+        'tool-jobs',
+        'tool-todo',
+        'skill-filesystem',
+        'tool-skill',
+        'tool-subagent-control',
+        'tool-web',
+        'compaction',
+      ]) {
+        if (!plugins.some((plugin) => plugin.id === requiredId)) {
+          errors.push(`cordis.patch.yml: parsed ${presetId} has no ${requiredId} row`);
+        }
+      }
+      const skillDir = plugins.find((plugin) => plugin.id === 'skill-filesystem');
+      const dirs = skillDir?.config?.customSkillDirs;
+      if (!Array.isArray(dirs) || dirs.length !== 2) {
+        errors.push(`cordis.patch.yml: parsed ${presetId} skill-filesystem must have two customSkillDirs`);
       }
     }
     const leadRow = insertedRows.find((row) => row.id === 'preset-team-lead');
@@ -328,6 +514,28 @@ if (appBootPath && existsSync(patchPath)) {
       }
     } else {
       errors.push('cordis.patch.yml: parsePatchList found no inserted row "preset-team-lead"');
+    }
+    // Preset order 20..32 must follow the ROLE_KEYS order of the 2.0 team.
+    const expectedOrder = [
+      ['preset-team-lead', 20],
+      ['preset-sdd-architect', 21],
+      ['preset-team-coder', 22],
+      ['preset-team-explorer', 23],
+      ['preset-code-reviewer', 24],
+      ['preset-qa', 25],
+      ['preset-egm-zoom-out', 26],
+      ['preset-egm-comprehension', 27],
+      ['preset-egm-design', 28],
+      ['preset-egm-structural', 29],
+      ['preset-egm-style', 30],
+      ['preset-egm-implementation-readiness', 31],
+      ['preset-egm-codebase-details', 32],
+    ];
+    for (const [id, order] of expectedOrder) {
+      const row = insertedRows.find((candidate) => candidate.id === id);
+      if (row && row.config?.order !== order) {
+        errors.push(`cordis.patch.yml: ${id} order must be ${order}, got ${JSON.stringify(row.config?.order)}`);
+      }
     }
   } catch (error) {
     errors.push(`cordis.patch.yml: parsePatchList failed: ${error.message}`);

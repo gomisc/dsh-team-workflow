@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Команда агентов",
-    "description": "Добавляет агентскую команду в DeepSeek Harness: пресеты team-lead (по умолчанию), team-coder, team-explorer и семь линз ревью egm-*, навыки team-workflow, team-spec, team-delegation и team-egm-review, настройки моделей ролей (provider/model) в DSH Go UI и свой инструмент делегирования; включает Team mode по умолчанию."
+    "description": "Добавляет агентскую команду в DeepSeek Harness: SDD-маршрут (intent → спека → EGM-веер → этапы), 13 пресетов ролей (team-lead, sdd-architect, team-coder, team-explorer, code-reviewer, qa, семь egm-*), навыки workflow/TDD/код-ревью, настройки моделей ролей (provider/model) в DSH Go UI и свой инструмент делегирования; включает Team mode по умолчанию."
   }
 }

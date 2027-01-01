@@ -9,7 +9,7 @@ Short guide for maintainers. The package lives on npm as [`dsh-team-workflow`](h
 3. Tag and push:
 
    ```sh
-   git tag v1.0.0
+   git tag v2.0.0
    git push origin main --tags
    ```
 

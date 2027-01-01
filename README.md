@@ -4,12 +4,13 @@ An agent-team bundle for DeepSeek Harness (DSH): role presets, workflow skills, 
 
 ## What it is
 
-- 10 agent presets: `team-lead` (the default preset), `team-coder`, `team-explorer`, and seven EGM reviewers — `egm-zoom-out`, `egm-comprehension`, `egm-design`, `egm-structural`, `egm-style`, `egm-implementation-readiness`, `egm-codebase-details`.
-- 4 workflow skills: `team-workflow`, `team-spec`, `team-delegation`, `team-egm-review`. Code comments and documentation are in English; preset names/descriptions, persona prompts, skills and UI strings are localized (ru/en/zh or Russian for agent-facing text).
-- Host settings plugin `team-workflow-models` (`index.js`): `enabled` plus 10 role fields in `provider/model-id` format. Every field is volatile, so edits apply from the next delegation onward without recomposing the profile. Example route: `provider/model-id` — take the exact route from the model catalog (Settings › Models in DSH Go or the configured llm providers).
+- 13 agent presets (version 2.0.0): `team-lead` (the default preset: read-only plus brainstorm, delegation and HARD-GATE), `sdd-architect` (writes intent, spec, stage decomposition, stage plans and EGM reports under `workflow/reviews/`), `team-coder` (implementation, green-gate, push + tag), `team-explorer` (read-only reconnaissance), `code-reviewer` (red-gate tests and code review, does not edit production code), `qa` (regression tests for bugs), and seven EGM reviewers — `egm-zoom-out`, `egm-comprehension`, `egm-design`, `egm-structural`, `egm-style`, `egm-implementation-readiness`, `egm-codebase-details`.
+- 12 workflow skills: `team-workflow`, `team-spec`, `team-sdd-intent`, `team-sdd-plan`, `team-tdd-bdd`, `team-code-review`, `team-debugging`, `team-verification`, `team-ponytail`, `team-qiushi`, `team-egm-review`, `team-delegation`. Code comments and documentation are in English; preset names/descriptions and persona prompts are Russian (plain strings); DSH Go UI strings are localized (ru/en/zh); skill bodies are Russian-only.
+- SDD workflow (Spec-Driven Development): the lead conducts the intent brainstorm (it is the only role with `ask_user_question`), sdd-architect writes intent/spec/plans → 5-stage EGM fan-out → user HARD-GATE approval → stage decomposition (a spec section by sdd-architect) → stage plan → EGM fan-out on the plan → implementation loop (code-reviewer red tests → team-coder green → code-reviewer review → fixes; bugs → qa regression test, fix by team-coder) → stage gate → next stage → final acceptance → push + tag delegated to `team-coder` with the user's consent. Artifacts live under `workflow/{intents,specs,plans,reviews}`; plan files use two-digit stage numbers (`<slug>-stage-NN.md`). Triage keeps a short path for small (S) tasks: the coder writes the changes and tests, code-reviewer only reviews; S skips spec/EGM/plan, and its HARD-GATE is the user's explicit consent to the change before any edit.
+- Host settings plugin `team-workflow-models` (`index.js`): `enabled` plus 13 role fields in `provider/model-id` format (adds `sddArchitect`, `codeReviewer`, `qa`). Every field is volatile, so edits apply from the next delegation onward without recomposing the profile. Example route: `provider/model-id` — take the exact route from the model catalog (Settings › Models in DSH Go or the configured llm providers).
 - Team delegation tool `dsh-team-workflow/subagent-tool` (mounted as `tool-team-subagent` in the `team-lead` preset) replaces the stock `@deepseek-ai/dsh-tool-subagent`: the role is chosen by the `agent_preset` parameter, while the child's model comes from the role settings and is passed as `agentOptions` — never as a tool argument. For `team-lead`, the route stored in the settings is applied when a fresh lead agent starts.
 - Structure validation script: `scripts/validate.mjs`; tests: `scripts/test-role-models.mjs`, `scripts/test-subagent-tool.mjs`, `scripts/test-host-settings.mjs`, `scripts/test-dshgo-ui.mjs` (all run via `npm test`).
-- Native DSH Go UI (`dshGo` manifest in `package.json`): the settings entry **Plugins → Agent models** opens the `role-models` panel — one model picker per each of the 10 roles (first option «Inherit», then up to 7 models from the live `llm` catalog). A choice is written to the profile row `team-workflow-models` through `ctx.settings.update(ns, patch)` and applies to the next delegation; current values are read from `settings.describe()` with a fallback to the volatile Config.
+- Native DSH Go UI (`dshGo` manifest in `package.json`): the settings entry **Plugins → Agent models** opens the `role-models` panel — one model picker per each of the 13 roles (first option «Inherit», then up to 7 models from the live `llm` catalog). A choice is written to the profile row `team-workflow-models` through `ctx.settings.update(ns, patch)` and applies to the next delegation; current values are read from `settings.describe()` with a fallback to the volatile Config.
 - The bundle rows override `agent-preset-registry` (default `team-lead`), `agent-team` (`defaultEnabled: true` — Team mode on by default) and `subagent` (depth 2, up to 12 active subagents). The preset set deliberately excludes the stock `standard` presets. The lead preset has no write/edit/applyPatch file tools but keeps web, ask-user, todo and plugin-manager tools, so it is not strictly read-only: it can read files and search, delegate, browse the web, ask the user, and install/remove bundles through the plugin manager.
 
 ## Requirements
@@ -28,16 +29,16 @@ Note: if your profile previously had its own inserted `preset-team-*` rows, remo
 
 ## Roles and delegation tool
 
-- Roles (parameter `agent_preset` of the `subagent` tool): `team-coder`, `team-explorer`, and the seven `egm-*` lenses. `team-lead` is the delegating side and cannot be delegated to.
-- The `subagent` tool accepts 9 `agent_preset` values. The child's model is chosen by the role settings, not by `provider`/`model` call parameters — the tool exposes no model arguments.
+- Roles (parameter `agent_preset` of the `subagent` tool): 12 delegatable roles — `sdd-architect`, `team-coder`, `team-explorer`, `code-reviewer`, `qa`, and the seven `egm-*` lenses. `team-lead` is the delegating side and cannot be delegated to.
+- The `subagent` tool accepts 12 `agent_preset` values. The delegation tool is the preset row `tool-team-subagent`; its model-facing name is `subagent`. The child's model is chosen by the role settings, not by `provider`/`model` call parameters — the tool exposes no model arguments.
 - The `team-lead` persona prompt is read-only plus delegation: the lead explores the code, plans, keeps the shared task board, and delegates.
 - Inherited global tools (`subagent` from `dsh-base`, `subagent_fork`, `workflow`) are not covered by this mechanism; the role invariant applies only to this bundle's `subagent` tool inside the `team-lead` preset.
 
 ## Per-role model settings
 
-- Setting fields: `enabled` (default `true`), `teamLead`, `teamCoder`, `teamExplorer`, `egmZoomOut`, `egmComprehension`, `egmDesign`, `egmStructural`, `egmStyle`, `egmImplementationReadiness`, `egmCodebaseDetails`. A value is a `provider/model` string, split at the first `/` (the model id may itself contain `/`), surrounding whitespace is trimmed.
+- Setting fields: `enabled` (default `true`), `teamLead`, `sddArchitect`, `teamCoder`, `teamExplorer`, `codeReviewer`, `qa`, `egmZoomOut`, `egmComprehension`, `egmDesign`, `egmStructural`, `egmStyle`, `egmImplementationReadiness`, `egmCodebaseDetails` — 13 role fields plus `enabled`. A value is a `provider/model` string, split at the first `/` (the model id may itself contain `/`), surrounding whitespace is trimmed.
 - **An empty field** means the child inherits the parent's model; if the parent has no provider/model, the delegation fails with `MODEL_UNAVAILABLE`. The Host setting `subagent-model-selection-settings` (`defaultModel`) is deliberately not applied to role routes, and its `allowedModels` allowlist does not filter role routes either.
-- A malformed route raises an error naming the role (for `team-lead` — a warning in the log and the model selection is skipped; for a delegation — an errored tool result and no child agent). Both the `team-lead` route and a delegation role route are validated through `llm.resolveModelInfo` before selection/activation, so an unknown provider/model gives a readable error (the `llm` service is required for this; without it the check is skipped and the subagent service validates the route itself).
+- A malformed route raises an error naming the role (for `team-lead` — a warning in the log and the model selection is skipped; for a delegation — an errored tool result and no child agent). Both the `team-lead` route and a delegation role route are validated through `llm.resolveModelInfo` before selection/activation, so an unknown provider/model gives a readable error. If the `llm` service is unavailable, the check is skipped: for `team-lead` the route is not applied (warning, selection skipped), and for a delegation the validation falls through to the subagent service itself.
 - `teamLead` applies only to new sessions (`agent/created`, `source === 'startup'`). A resumed session keeps the model recorded in it; switching presets on an empty session does not apply the model — a known limitation.
 - Changing the `team-lead` route resets the reasoning effort to the new model's default; if the route matches the current one, the selected effort is kept.
 - The `teamWorkflowModels` service is optional for the tool: if the `team-workflow-models` row is disabled or absent, the tool still works and the role inherits the parent's model.
@@ -53,16 +54,17 @@ Note: if your profile previously had its own inserted `preset-team-*` rows, remo
 
 ## Configuration via cordis.patch.yml
 
-- The bundle patch (`cordis.patch.yml`) inserts the `team-workflow-models` Host row, the 10 preset rows, and overrides `agent-preset-registry`, `agent-team`, and `subagent`.
+- The bundle patch (`cordis.patch.yml`) inserts the `team-workflow-models` Host row, the 13 preset rows, and overrides `agent-preset-registry`, `agent-team`, and `subagent`.
 - Subagent limits: `maxDepth: 2`, `maxActiveSubagents: 12`; task board: `maxTasks: 256`, Team mode on by default.
 - The default delegation role of the tool is `team-coder` (`tool-team-subagent` config `defaultPreset`).
 - Comments in the patch are in English; the patch structure must stay valid YAML for DSH's patch parser.
 
 ## Recompose
 
-- With HMR (shipped profiles): editing the bundle patch or JS triggers a live recompose of the profile.
-- Without HMR (e.g. a linked bundle directory): editing the JS or the patch does **not** trigger a recompose (a linked bundle's patch is not watched) — use `set_bundle dsh-team-workflow enabled:true`, a `set_plugin` call on the row, or restart the engine.
-- Re-running `install_bundle` over an already installed package: with HMR it returns `already-installed` and reloads nothing; without HMR it returns `restart-required`.
+- HMR watches the profile patch files and the profile manifest; root modules are not watched by default (`root: []`). Changed files of an installed/linked package are picked up by comparison on the next recompose, not by a watcher.
+- To pick up changes of a linked/installed bundle, trigger the next recompose with `set_plugin` on the specific row (for example `set_plugin team-workflow-models enabled:true` or `set_plugin preset-team-lead enabled:true`) or by touching a profile patch file. Do not use `set_bundle` for recompose — it re-appends the bundle to the end of `dsh.profile.bundles`.
+- Without HMR, changes are restart-required.
+- Re-running `install_bundle` with the same spec over an already installed package fails with `already-installed` (application failed, error.code `already-installed`).
 
 ## Clean install and dependencies
 
@@ -73,11 +75,11 @@ Note: if your profile previously had its own inserted `preset-team-*` rows, remo
 ## Verification checklist
 
 - The bundle appears in **Plugins**.
-- All 10 `preset-*` rows are active.
+- All 13 `preset-*` rows are active.
 - A new session starts under `team-lead`.
-- The `skill` tool in `team-lead` and `team-coder` offers `team-workflow`, `team-spec`, `team-delegation`, `team-egm-review` (plus the stock `dsh-doc`).
-- `subagent` accepts the 9 `agent_preset` values (the role model comes from settings, not from call parameters).
-- In Plugins the `team-workflow-models` row exists with `enabled` and the 10 role fields (the Web UI does not render them as a form); in DSH Go the setting is **Settings › Plugins → «Agent models» / «Модели агентов»** (panel `role-models`), and at the config level it is the `team-workflow-models` profile row. After editing a role route it applies to the next delegation, and for `team-lead` to a new session.
+- The `skill` tool exists in `team-lead`, `sdd-architect`, `team-coder`, `code-reviewer` and `qa`: the 12 `team-*` skills are present; stock `dsh-doc`/`dsh-upgrade-plugin` and user/project skills may also appear.
+- `subagent` accepts the 12 `agent_preset` values (the role model comes from settings, not from call parameters).
+- In Plugins the `team-workflow-models` row exists with `enabled` and the 13 role fields (the Web UI does not render them as a form); in DSH Go the setting is **Settings › Plugins → «Agent models» / «Модели агентов»** (panel `role-models`), and at the config level it is the `team-workflow-models` profile row. After editing a role route it applies to the next delegation, and for `team-lead` to a new session.
 - `team_task_create` is available.
 - `npm test` passes.
 - The patch parses through `dsh --profile <name> --dump-config` without duplicate `preset-*` rows.
@@ -97,6 +99,15 @@ Note: if your profile previously had its own inserted `preset-team-*` rows, remo
 - The DSH Go panel shows at most 8 options per role: «Inherit» plus up to 7 options; a current route outside the catalog takes one of those slots.
 - The `parsePatchList` check in `scripts/validate.mjs` requires an installed DSH: it looks at `DSH_INSTALL_DIR` (env var) first, then `/opt/dsh`, and skips with a note when neither is found. All other checks run without DSH.
 
+## Attribution
+
+The workflow skills are Russian-language adaptations of the following projects, rewritten in own words (no copied texts); practices only, not code. Full details in [ATTRIBUTION.md](./ATTRIBUTION.md):
+
+- [superpowers](https://github.com/obra/superpowers) — MIT. Intent/brainstorm workflow, spec/plan workflow, delegation workflow, systematic debugging, verification-before-completion, TDD gates.
+- EGM reviewer lenses ([google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model)) — Apache-2.0. The 5-stage review fan-out (`egm-*` presets).
+- [ponytail](https://github.com/DietrichGebert/ponytail) — MIT. The "lazy senior developer" ladder and minimal-diff discipline.
+- [qiushi-skill](https://github.com/HughYau/qiushi-skill) — MIT. Engineering-honesty formulation rules (facts vs conclusions vs unknowns).
+
 ## Tests
 
 Run from the bundle directory:
@@ -109,7 +120,7 @@ This runs `scripts/validate.mjs` (structure), `scripts/test-role-models.mjs` (pu
 
 ## Publishing
 
-Releases use npm trusted publishing (OIDC): push a `v*` tag (for example `v1.0.0`) to [github.com/gomisc/dsh-team-workflow](https://github.com/gomisc/dsh-team-workflow); the `publish.yml` workflow runs tests and creates a **staged** release with `npm stage publish` (no npm token). Then approve the staged version on npmjs.com (Staged Packages → Approve, 2FA required). See [PUBLISHING.md](./PUBLISHING.md) for the full release process and trusted-publisher setup.
+Releases use npm trusted publishing (OIDC): push a `v*` tag (for example `v2.0.0`) to [github.com/gomisc/dsh-team-workflow](https://github.com/gomisc/dsh-team-workflow); the `publish.yml` workflow runs tests and creates a **staged** release with `npm stage publish` (no npm token). Then approve the staged version on npmjs.com (Staged Packages → Approve, 2FA required). See [PUBLISHING.md](./PUBLISHING.md) for the full release process and trusted-publisher setup.
 
 ## License
 

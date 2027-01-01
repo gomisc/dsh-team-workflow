@@ -94,7 +94,7 @@ function collectOptions(view) {
   assert.equal(view.type, 'stack');
   assert.equal(view.title, 'Модели агентов');
   const options = collectOptions(view);
-  assert.equal(options.length, 10, 'one options control per role');
+  assert.equal(options.length, 13, 'one options control per role');
   const fields = Object.values(ROLE_KEYS);
   options.forEach((node, index) => {
     const field = fields[index];
@@ -104,8 +104,9 @@ function collectOptions(view) {
     assert.match(node.id, /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/, 'actionId pattern');
   });
   const labels = view.children.filter((child) => child?.type === 'text' && typeof child.text === 'string').map((child) => child.text);
-  assert.equal(labels.length, 10, 'one bold role label per role');
+  assert.equal(labels.length, 13, 'one bold role label per role');
   assert.ok(labels.includes('Ведущий') && labels.includes('Кодер') && labels.includes('EGM · дизайн'));
+  assert.ok(labels.includes('SDD-архитектор') && labels.includes('Код-ревьюер') && labels.includes('QA'));
   const titleZh = panel.view({}, { locale: 'zh-CN' }).title;
   const titleEn = panel.view({}, { locale: 'en-US' }).title;
   assert.equal(titleZh, '智能体模型');
@@ -227,13 +228,13 @@ function collectOptions(view) {
   assert.match(state.warnings[0], /disk full/);
 }
 
-// ── all ten role actions exist ─────────────────────────────────────────────
+// ── all thirteen role actions exist ────────────────────────────────────────
 {
   const { panel } = createHost({ llm: catalogLlm() });
   for (const field of Object.values(ROLE_KEYS)) {
     assert.equal(typeof panel.actions[`set-${field}`], 'function', `action set-${field}`);
   }
-  assert.equal(Object.keys(panel.actions).length, 10);
+  assert.equal(Object.keys(panel.actions).length, 13);
 }
 
 console.log('OK: DSH Go role-models panel behaviour');

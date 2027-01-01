@@ -42,8 +42,11 @@ const CATALOG_TTL_MS = 30000;
 
 const ROLE_TITLES = {
   'team-lead': { ru: 'Ведущий', en: 'Lead', zh: '主控' },
+  'sdd-architect': { ru: 'SDD-архитектор', en: 'SDD architect', zh: 'SDD 架构师' },
   'team-coder': { ru: 'Кодер', en: 'Coder', zh: '编码' },
   'team-explorer': { ru: 'Разведчик', en: 'Explorer', zh: '侦察' },
+  'code-reviewer': { ru: 'Код-ревьюер', en: 'Code reviewer', zh: '代码审查员' },
+  'qa': { ru: 'QA', en: 'QA', zh: 'QA' },
   'egm-zoom-out': { ru: 'EGM · обзор', en: 'EGM · zoom-out', zh: 'EGM · 全局' },
   'egm-comprehension': { ru: 'EGM · понимание', en: 'EGM · comprehension', zh: 'EGM · 理解' },
   'egm-design': { ru: 'EGM · дизайн', en: 'EGM · design', zh: 'EGM · 设计' },

@@ -13,7 +13,7 @@ const GLM_ROUTE = { provider: 'provider-b', model: 'team/model-2' };
 // ── Config: every field is volatile and has the documented default ────────
 {
   const schema = Config({});
-  assert.deepEqual(Object.keys(schema), ['enabled', ...Object.values(ROLE_KEYS)], 'enabled plus ten role fields');
+  assert.deepEqual(Object.keys(schema), ['enabled', ...Object.values(ROLE_KEYS)], 'enabled plus thirteen role fields');
   assert.equal(schema.enabled.get(), true, 'enabled defaults to true');
   for (const field of Object.values(ROLE_KEYS)) {
     assert.equal(schema[field].get(), '', `${field} defaults to empty`);
@@ -95,8 +95,11 @@ function makeAgent(state, { current, select } = {}) {
   const { ctx, state } = createHostStub();
   apply(ctx, Config({ teamCoder: FLASH_TEXT, egmDesign: '  provider-b / team/model-2 ' }));
   assert.deepEqual(state.provided, ['teamWorkflowModels']);
-  assert.equal(state.service.roleIds.length, 10, 'service exposes all 10 role ids');
+  assert.equal(state.service.roleIds.length, 13, 'service exposes all 13 role ids');
   assert.ok(state.service.roleIds.includes('team-lead'));
+  assert.ok(state.service.roleIds.includes('sdd-architect'));
+  assert.ok(state.service.roleIds.includes('code-reviewer'));
+  assert.ok(state.service.roleIds.includes('qa'));
   assert.deepEqual(state.service.routeFor('team-coder'), FLASH_ROUTE);
   assert.deepEqual(state.service.routeFor('egm-design'), { provider: 'provider-b', model: 'team/model-2' });
   assert.equal(state.service.routeFor('team-lead'), undefined, 'empty role field means no override');

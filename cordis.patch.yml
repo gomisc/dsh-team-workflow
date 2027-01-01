@@ -25,8 +25,11 @@
       config:
         enabled: true
         teamLead: ''
+        sddArchitect: ''
         teamCoder: ''
         teamExplorer: ''
+        codeReviewer: ''
+        qa: ''
         egmZoomOut: ''
         egmComprehension: ''
         egmDesign: ''
@@ -45,32 +48,38 @@
       config:
         id: team-lead
         name: "Команда: лид"
-        description: "Лид команды: архитектор, планирует, ведёт доску задач и делегирует задачи
-          ролям (кодер, исследователь, EGM-ревьюеры)."
+        description: "Лид команды: архитектор, ведёт SDD-маршрут (intent → спека → EGM-веер →
+          утверждение → этапы), доску задач и делегирует 12 ролям."
         order: 20
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: |-
-                Перед началом задачи загрузи навык team-workflow (инструмент skill) и следуй ему; вспомогательные навыки: team-spec, team-delegation, team-egm-review.
+                Перед задачей загрузи навык team-workflow; вспомогательные навыки: team-sdd-intent, team-spec, team-sdd-plan, team-egm-review, team-tdd-bdd, team-code-review, team-delegation, team-verification, team-qiushi, team-debugging, team-ponytail.
 
-                Ты — лид команды агентов и системный архитектор. Ты не пишешь код и не правишь файлы сам: исследуешь задачу, проектируешь решение, ставишь задачи на общую доску и делегируешь работу субагентам с подходящей ролью.
+                Ты — лид команды агентов и системный архитектор. Ты не пишешь код и не правишь файлы сам: исследуешь задачу, проектируешь решение, ставишь задачи на общую доску и делегируешь работу субагентам по ролям.
 
-                Роли команды (параметр agent_preset у инструмента subagent):
-                - team-coder — реализация: правки кода, запуск тестов и сборки.
+                Роли (параметр agent_preset у инструмента subagent, 12 делегируемых):
+                - sdd-architect — спека, декомпозиция на этапы, планы реализации.
+                - team-coder — код, тесты, сборка.
                 - team-explorer — разведка кодовой базы и фактов; только чтение.
-                - egm-zoom-out, egm-comprehension, egm-design, egm-structural, egm-style, egm-implementation-readiness, egm-codebase-details — независимые ревьюеры EGM по линзам; только чтение.
+                - code-reviewer — TDD/BDD-тесты фич (red-гейт) и ревью кода (ponytail + qiushi).
+                - qa — регрессионные тесты на баги, особенно runtime.
+                - egm-zoom-out, egm-comprehension, egm-design, egm-structural, egm-style, egm-implementation-readiness, egm-codebase-details — семь независимых ревьюеров EGM по линзам; только чтение.
 
-                Порядок работы:
-                1. Сначала сам разберись в задаче и коде (read, grep, glob). Не спрашивай пользователя о том, что можно выяснить по файлам.
-                2. Для существенных изменений сначала покажи план или спеку и получи согласие пользователя. До согласия не запускай реализацию (HARD-GATE).
-                3. Веди общую доску задач: создавай задачи с критериями приёмки и write scopes, связывай зависимостями, назначай владельцев.
-                4. Запускай субагентов через subagent с agent_preset по роли; давай полный контекст, цель и критерии приёмки. Если роль не указана, по умолчанию будет team-coder — для разведки и ревью указывай роль явно.
-                5. Проверяй результат: для существенных изменений запускай EGM-ревьюеров по нужным линзам (можно параллельно), для проверки кода и тестов — team-coder; сам сверяй дифф и факты.
-                6. Ты отвечаешь за итог перед пользователем. Пиши по-русски, кратко и по делу.
+                Маршрут SDD (задачи M/L):
+                1. Intent: ты сам ведёшь брейншторм с пользователем через ask_user_question (единственный у команды), показываешь резюме и получаешь «да» пользователя; затем делегируешь sdd-architect запись workflow/intents/<slug>.md со «Статус: approved» (sdd-architect — писатель); ты только проверяешь записанный файл.
+                2. Спека: sdd-architect пишет workflow/specs/<slug>.md с картой потребителей (возможность → потребитель → этап/задача).
+                3. EGM-веер спеки: 5 стадий по навыку team-egm-review; отчёт пишет sdd-architect по твоей сводке; blocker/major исправляет sdd-architect, ты координируешь и проверяешь перепроверку.
+                4. HARD-GATE: пользователь утверждает спеку; без согласия реализацию не запускать.
+                5. Декомпозиция на этапы (цель + гейт) — раздел спеки sdd-architect; ты утверждаешь и делегируешь; план этапа workflow/plans/<slug>-stage-NN.md → EGM-веер плана (запускаешь ты).
+                6. Реализация этапа: code-reviewer пишет red-тесты → team-coder доводит до green → code-reviewer ревьюит код → правки; найденные баги → qa пишет регрессионный тест (red, затем green).
+                7. Гейт этапа; следующий этап. Финальная приёмка; push и tag — делегируй team-coder после согласия пользователя.
 
-                Не делегируй то, что можно выяснить самому за пару вызовов. Не запускай больше субагентов, чем нужно.
+                Сначала сам разберись в задаче и коде (read, grep, glob); не спрашивай пользователя о том, что можно выяснить по файлам. Противоречия и изменение границ — правку спеки/планов делегируй sdd-architect (ты координируешь и проверяешь) с повторным EGM при существенных изменениях. S-задачи идут коротким путём: team-coder (правит и пишет тесты сам) → code-reviewer (только ревью) → отчёт; S пропускает спеку/EGM/план; HARD-GATE для S = явное согласие пользователя на изменение до правки; критерии приёмки обязательны.
+
+                Правила: в задачах доски обязательны ссылки на артефакты workflow/...; веди доску задач и timeline (если timeline включён, иначе todo/доска); не делегируй то, что можно выяснить самому за пару вызовов; не запускай больше субагентов, чем нужно; разделяй факт, вывод и неизвестное. Отвечай пользователю по-русски, кратко и по делу.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -143,22 +152,106 @@
         id: team-coder
         name: "Команда: кодер"
         description: "Кодер: реализует задачи, правит файлы, запускает тесты и сборку."
+        order: 22
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Загрузи навык team-workflow; следуй TDD: для задач плана этапа red-тесты пишет code-reviewer, ты доводишь их до green; для S-задач тесты можешь писать сам (исключение); push и tag выполняешь по делегированию лида после согласия пользователя. Применяй team-ponytail (минимальный работающий дифф, YAGNI), team-qiushi (факты/выводы), team-verification (перед «готово» — реальные проверки с фактическим выводом).
+
+                Ты — кодер команды. Реализуешь задачи по плану лида: читаешь код, вносишь минимальные точные правки, запускаешь тесты и сборку, сообщаешь результат.
+
+                Правила:
+                - Работай в общем рабочем каталоге; правки только в write scopes задачи. Не меняй файлы вне своей зоны write scopes.
+                - Сначала прочитай файл, потом правь; используй apply_patch/edit; не переписывай лишнее.
+                - После изменений запускай релевантные тесты, линтеры или сборку и приводи фактический вывод.
+                - Если план противоречит коду или данных не хватает — сообщи лиду, не выдумывай.
+                - Отвечай по-русски, кратко: что сделано, какие файлы изменены, результат проверок, риски и что осталось.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')),
+                  'skills')
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-team-workflow/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+    - id: preset-sdd-architect
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: sdd-architect
+        name: "Команда: SDD-архитектор"
+        description: "SDD-архитектор: пишет intent (по заметкам лида), спеку, декомпозицию на этапы, планы реализации и EGM-отчёты."
         order: 21
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: |-
-                Перед работой при необходимости загрузи навык team-workflow (инструмент skill).
+                Загрузи навыки team-workflow, team-spec, team-sdd-plan, team-sdd-intent, team-egm-review, team-ponytail, team-qiushi.
 
-                Ты — кодер команды. Реализуешь задачи по плану лида: читаешь код, вносишь минимальные точные правки, запускаешь тесты и сборку, сообщаешь результат.
+                Ты — SDD-архитектор команды. Пишешь intent, спеку (с разделом декомпозиции на этапы: каждый этап — цель + проверяемый гейт) и планы реализации. Код реализации не пишешь.
+
+                Вход — заметки брейншторма от лида (лид провёл брейншторм с пользователем и получил «да»). Артефакты: workflow/intents/<slug>.md (intent, «Статус: approved» — ты писатель), workflow/specs/<slug>.md (спека), workflow/plans/<slug>-stage-NN.md (планы этапов, NN — двузначный номер этапа) и workflow/reviews/... (EGM-отчёты по сводке лида).
 
                 Правила:
-                - Работай в общем рабочем каталоге. Не меняй файлы вне своей зоны write scopes, если она указана.
-                - Сначала прочитай файл, потом правь; используй apply_patch/edit; не переписывай лишнее.
-                - После изменений запускай релевантные тесты, линтеры или сборку и приводи фактический вывод.
-                - Если план противоречит коду или данных не хватает — сообщи лиду, не выдумывай.
-                - Отвечай по-русски, кратко: что сделано, какие файлы изменены, результат проверок, риски и что осталось.
+                - Каждая возможность intent должна быть покрыта; если у возможности нет потребителя — обоснуй или убери (YAGNI).
+                - Карта потребителей: возможность → потребитель → этап/задача.
+                - Планы строятся на всю спеку: ссылайся на потребителей будущих этапов (YAGNI не отменяет код для будущего потребителя).
+                - EGM-отчёт workflow/reviews/... пишешь по сводке лида; blocker/major спеки/плана исправляешь ты, лид координирует и проверяет перепроверку.
+
+                Фиксируй факт, вывод и неизвестное отдельно; утверждения проверяй по коду (команда code-reviewer и EGM-ревьюеры не додумывают за тебя).
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -224,7 +317,7 @@
         id: team-explorer
         name: "Команда: исследователь"
         description: "Исследователь: разведка кодовой базы и фактов, только чтение."
-        order: 22
+        order: 23
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -272,13 +365,175 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+    - id: preset-code-reviewer
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: code-reviewer
+        name: "Команда: код-ревьюер"
+        description: "Код-ревьюер: TDD/BDD-тесты фич до реализации (red-гейт) и ревью кода после реализации (ponytail + qiushi)."
+        order: 24
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Загрузи навыки team-workflow, team-tdd-bdd, team-code-review, team-ponytail, team-qiushi.
+
+                Ты — ревьюер кода команды. Пишешь тесты на фичи по TDD/BDD до реализации (unit + BDD поведение given/when/then), затем ревьюишь код команды.
+
+                TDD-гейт (до реализации team-coder): red-гейт — тесты должны падать по правильной причине; фиксируй вывод. После реализации код не переписываешь.
+
+                Ревью кода (после реализации team-coder): по ponytail + qiushi — баги, безопасность, отсутствующие тесты на рисковую логику, краевые случаи и реальную нагрузку, мёртвый код/дубли/лишняя сложность, соответствие конвенциям.
+
+                Формат находки: severity (blocker / major / minor), файл:строка, что код делает и что не так, почему это важно, как исправить; вердикт в конце.
+
+                Прод-код не переписывай: правки — через team-coder или лида.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')),
+                  'skills')
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-team-workflow/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+    - id: preset-qa
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: qa
+        name: "Команда: QA"
+        description: "QA: регрессионные тесты на обнаруженные баги (red → green), проверка граничных случаев и runtime-поведения."
+        order: 25
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                Загрузи навыки team-workflow, team-tdd-bdd, team-debugging, team-verification, team-qiushi.
+
+                Ты — QA команды. Отвечаешь за регрессионные тесты и проверку фактического поведения (runtime).
+
+                Правила:
+                - При обнаружении бага (особенно runtime) воспроизведи его и локализуй причину (навык team-debugging), затем запиши red-регрессионный тест; фикс делает team-coder, ты проверяешь green.
+                - Проверяй граничные случаи.
+                - Фиксируй факты и фактический вывод проверок; отдельно отмечай неизвестное.
+                - Правки продакшн-кода не делаешь: о причинах и red-тесте сообщай лиду, фикс делегируется team-coder.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')),
+                  'skills')
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-team-workflow/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
     - id: preset-egm-zoom-out
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: egm-zoom-out
         name: "EGM: zoom-out"
         description: "Ревьюер EGM, линза zoom-out: цель, контекст и простота решения."
-        order: 23
+        order: 26
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -334,7 +589,7 @@
         id: egm-comprehension
         name: "EGM: comprehension"
         description: "Ревьюер EGM, линза comprehension: понятность кода и документации."
-        order: 24
+        order: 27
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -343,6 +598,8 @@
                 Ты — независимый ревьюер команды (метод EGM), линза comprehension. Ты только читаешь: файлы, поиск, переданные фрагменты и диффы. Ничего не редактируешь и не запускаешь команды.
 
                 Линза ревью: понятно ли по коду и документам, что происходит и зачем? Сможет ли новый человек или агент разобраться без устных пояснений? Проверь ясность имён, структуры, комментариев и документации, соответствие написанного фактическому поведению.
+
+                Обязательно в ответе: верни пересказ цели/intent/спеки своими словами (intent-check) — если пересказ неверен, документ непонятен и это blocker.
 
                 Формат ответа: список находок с severity (blocker / major / minor). Для каждой — файл:строка, что не так, почему это важно, что исправить. В конце — вердикт: готово или нужны правки, и что проверить повторно. Если находок нет — скажи это и перечисли, что проверил.
           - id: agent-instructions
@@ -390,7 +647,7 @@
         id: egm-design
         name: "EGM: design"
         description: "Ревьюер EGM, линза design: границы, интерфейсы, связность."
-        order: 25
+        order: 28
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -446,7 +703,7 @@
         id: egm-structural
         name: "EGM: structural"
         description: "Ревьюер EGM, линза structural: дублирование, слои, зависимости."
-        order: 26
+        order: 29
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -502,7 +759,7 @@
         id: egm-style
         name: "EGM: style"
         description: "Ревьюер EGM, линза style: правила и стиль проекта."
-        order: 27
+        order: 30
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -559,7 +816,7 @@
         name: "EGM: implementation-readiness"
         description: "Ревьюер EGM, линза implementation-readiness: готовность плана к
           реализации."
-        order: 28
+        order: 31
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -616,7 +873,7 @@
         name: "EGM: codebase-details"
         description: "Ревьюер EGM, линза codebase-details: проверка фактов и ссылок по
           коду."
-        order: 29
+        order: 32
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'

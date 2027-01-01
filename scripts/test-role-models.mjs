@@ -9,8 +9,11 @@ assert.deepEqual(
   { ...ROLE_KEYS },
   {
     'team-lead': 'teamLead',
+    'sdd-architect': 'sddArchitect',
     'team-coder': 'teamCoder',
     'team-explorer': 'teamExplorer',
+    'code-reviewer': 'codeReviewer',
+    'qa': 'qa',
     'egm-zoom-out': 'egmZoomOut',
     'egm-comprehension': 'egmComprehension',
     'egm-design': 'egmDesign',
@@ -21,12 +24,15 @@ assert.deepEqual(
   },
   'ROLE_KEYS must map every team preset to its settings field',
 );
-assert.equal(Object.keys(ROLE_KEYS).length, 10, 'ROLE_KEYS has 10 roles');
+assert.equal(Object.keys(ROLE_KEYS).length, 13, 'ROLE_KEYS has 13 roles');
 assert.deepEqual(
   [...DELEGATABLE_ROLES],
   [
+    'sdd-architect',
     'team-coder',
     'team-explorer',
+    'code-reviewer',
+    'qa',
     'egm-zoom-out',
     'egm-comprehension',
     'egm-design',
@@ -38,7 +44,7 @@ assert.deepEqual(
   'DELEGATABLE_ROLES is every role except team-lead, in prompt order',
 );
 assert.equal(DELEGATABLE_ROLES.includes('team-lead'), false, 'team-lead is not delegatable');
-assert.equal(DELEGATABLE_ROLES.length, 9, 'nine delegatable roles');
+assert.equal(DELEGATABLE_ROLES.length, 12, 'twelve delegatable roles');
 assert.equal(new Set(DELEGATABLE_ROLES).size, DELEGATABLE_ROLES.length, 'no duplicate roles');
 for (const roleId of DELEGATABLE_ROLES) assert.ok(roleId in ROLE_KEYS, `delegatable role ${roleId} has a settings field`);
 

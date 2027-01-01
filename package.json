@@ -1,9 +1,9 @@
 {
   "name": "dsh-team-workflow",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "type": "module",
   "main": "./index.js",
-  "description": "Agent team workflow for DeepSeek Harness: lead, coder, explorer and EGM reviewer presets with workflow skills.",
+  "description": "Agent team workflow for DeepSeek Harness: SDD route (intent → spec → EGM review → stages), lead, architect, coder, explorer, code reviewer, QA and EGM reviewer presets with code review and TDD skills, per-role model routes.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -19,7 +19,10 @@
     "deepseek-harness",
     "agent-team",
     "subagent",
-    "workflow"
+    "workflow",
+    "sdd",
+    "code-review",
+    "tdd"
   ],
   "exports": {
     ".": "./index.js",
@@ -38,6 +41,7 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "ATTRIBUTION.md",
     "LICENSE"
   ],
   "scripts": {
